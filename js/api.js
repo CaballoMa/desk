@@ -1,4 +1,4 @@
-import { issueFor, label, marker } from './chat.js'
+import { issueFor, label, marker, tierMarker } from './chat.js'
 import { daysFrom } from './format.js'
 
 const host = 'https://api.github.com'
@@ -84,6 +84,14 @@ export function api(repo, token, onExpired = () => {}, signal) {
   }
 
   const latest = async () => (await request('/contents/status/latest.json', raw)).data
+  async function optionalStatus(path) {
+    try {
+      return (await request(path, raw)).data
+    } catch (error) {
+      if (error.status === 404) return null
+      throw error
+    }
+  }
   const commentsPath = id => {
     if (!/^\d+$/.test(id)) throw new ApiError(400, '对话编号无效')
     return '/issues/' + id + '/comments'
@@ -94,14 +102,8 @@ export function api(repo, token, onExpired = () => {}, signal) {
       await latest()
     },
     latest,
-    async history() {
-      try {
-        return (await request('/contents/status/history.json', raw)).data
-      } catch (error) {
-        if (error.status === 404) return null
-        throw error
-      }
-    },
+    history: () => optionalStatus('/contents/status/history.json'),
+    models: () => optionalStatus('/contents/status/models.json'),
     async list(folder) {
       try {
         return daysFrom(await pages('/contents/' + folder + '?'), folder)
@@ -121,8 +123,8 @@ export function api(repo, token, onExpired = () => {}, signal) {
     async create(text) {
       return (await request('/issues', json, issueFor(text))).data
     },
-    async send(id, text) {
-      return (await request(commentsPath(id), full, { body: text + marker })).data
+    async send(id, text, tier) {
+      return (await request(commentsPath(id), full, { body: text + marker + tierMarker(tier) })).data
     }
   }
 }

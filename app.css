@@ -164,14 +164,21 @@ i { background: var(--series); width: 14px; height: 3px; border-radius: 2px; dis
 .plain { white-space: pre-wrap }
 .question { align-self: flex-end; background: var(--text); color: var(--surface); border-radius: 16px 16px 4px 16px }
 .state { align-self: flex-end; max-width: 90%; margin-top: -7px }
+.tier-tag { align-self: flex-end; margin-top: -7px; border: 1px solid var(--border); border-radius: 7px; padding: 0 7px }
 .note { align-self: center; background: transparent; border-style: dashed; border-radius: 10px }
 .answer sub { color: var(--muted); font-size: 12px; vertical-align: baseline }
-.composer { position: sticky; bottom: var(--bottom); display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; padding: 10px 0; background: var(--page) }
-.composer { z-index: 1 }
+.compose-panel { position: sticky; bottom: var(--bottom); z-index: 1; padding: 10px 0; background: var(--page) }
+.tier-selector { margin-bottom: 8px }
+.tier-options { display: flex; flex-wrap: wrap; gap: 6px }
+.tier-option { flex: 1 1 90px; padding: 4px 10px; background: var(--surface); border: 1px solid var(--border) }
+.tier-option[aria-checked=true] { background: var(--text); color: var(--surface) }
+.tier-model { display: block; color: inherit; font-size: 12px; font-weight: 400 }
+.tier-note { display: block; margin-top: 4px }
+.composer { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px }
 .composer textarea { resize: none }
 .composer button { padding-inline: 18px }
 .composer small { grid-column: 1 / -1 }
-.desk:has(.composer) .content { min-height: calc(100dvh - 120px - var(--bottom)); grid-template-rows: 1fr auto auto auto }
+.desk:has(.compose-panel) .content { min-height: calc(100dvh - 120px - var(--bottom)); grid-template-rows: 1fr auto auto auto }
 @media (min-width: 660px) {
   .desk { padding-top: 14px }
   .card { padding: 20px }

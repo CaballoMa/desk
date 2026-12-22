@@ -1,5 +1,5 @@
 import { el, card, row, button, empty, errorBox, message } from '../main.js'
-import { conversation, label, limit, stateText, pollInterval } from '../chat.js'
+import { conversation, label, limit, stateText, pollInterval, validTiers } from '../chat.js'
 import { lengthOf, time } from '../format.js'
 import { render } from '../render.js'
 
@@ -29,14 +29,60 @@ function bubble(item, open) {
   return box
 }
 
+function tierSelector(models) {
+  const panel = el('div', 'tier-selector')
+  const group = el('div', 'tier-options')
+  group.setAttribute('role', 'radiogroup')
+  group.setAttribute('aria-label', '回答档位')
+  const note = el('small', 'tier-note')
+  const { tiers } = models
+  let stored
+  try { stored = localStorage.getItem('desk.tier') } catch {}
+  let selected = tiers.findIndex(tier => tier.id === stored)
+  if (selected < 0) selected = tiers.findIndex(tier => tier.id === models.default)
+  const radios = tiers.map((tier, index) => {
+    const radio = button(tier.label, () => select(index), 'tier-option')
+    radio.setAttribute('role', 'radio')
+    radio.append(el('small', 'tier-model', tier.model))
+    return radio
+  })
+  function paint() {
+    radios.forEach((radio, index) => {
+      radio.setAttribute('aria-checked', String(index === selected))
+      radio.tabIndex = index === selected ? 0 : -1
+    })
+    note.textContent = tiers[selected].note
+  }
+  function select(index) {
+    selected = index
+    try { localStorage.setItem('desk.tier', tiers[selected].id) } catch {}
+    paint()
+  }
+  group.onkeydown = event => {
+    const direction = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key]
+    if (!Number.isInteger(direction)) return
+    event.preventDefault()
+    select((selected + direction + tiers.length) % tiers.length)
+    radios[selected].focus()
+  }
+  group.append(...radios)
+  panel.append(group, note)
+  paint()
+  return { panel, get id() { return tiers[selected].id } }
+}
+
 async function thread({ client, params, content, open, signal }) {
   let id = params.id
-  let rows = id ? await client.comments(id) : []
+  const [comments, modelData] = await Promise.all([id ? client.comments(id) : [], client.models().catch(() => null)])
   if (signal.aborted) return
+  let rows = comments
+  const models = validTiers(modelData)
+  const selector = models && tierSelector(models)
   let timer, statusTimer, busy = false, version = 0
   const list = el('div', 'messages')
   const problem = el('div')
   const note = el('div')
+  const composePanel = el('div', 'compose-panel')
   const composer = el('div', 'composer')
   const input = el('textarea')
   input.rows = 1
@@ -48,7 +94,9 @@ async function thread({ client, params, content, open, signal }) {
   const error = el('small', 'error')
   error.setAttribute('role', 'alert')
   composer.append(input, send, counter, error)
-  content.append(list, note, problem, composer)
+  if (selector) composePanel.append(selector.panel)
+  composePanel.append(composer)
+  content.append(list, note, problem, composePanel)
   function measure() {
     const size = lengthOf(input.value)
     input.rows = 1
@@ -70,6 +118,10 @@ async function thread({ client, params, content, open, signal }) {
     for (const item of messages) {
       if (item.type === 'answer' && placed.has(item.id)) continue
       nodes.push(bubble(item, open))
+      if (item.type === 'question' && item.tier && models && item.tier !== models.default) {
+        const tier = models.tiers.find(tier => tier.id === item.tier)
+        if (tier) nodes.push(el('small', 'tier-tag', tier.label))
+      }
       if (item.type === 'question' && item.answer) nodes.push(bubble(item.answer, open))
       if (item.type === 'question' && !item.answer) {
         const elapsed = Date.now() - item.at
@@ -122,6 +174,7 @@ async function thread({ client, params, content, open, signal }) {
     measure()
     error.textContent = ''
     const text = input.value.trim()
+    const tier = selector?.id
     try {
       if (!id) {
         const issue = await client.create(text)
@@ -131,7 +184,7 @@ async function thread({ client, params, content, open, signal }) {
         }
         if (signal.aborted) return
       }
-      const comment = await client.send(id, text)
+      const comment = await client.send(id, text, tier === models?.default ? undefined : tier)
       if (signal.aborted) return
       rows.push(comment)
       input.value = params.draft = ''

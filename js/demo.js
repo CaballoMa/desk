@@ -1,4 +1,12 @@
-import { issueFor, marker } from './chat.js'
+import { issueFor, marker, tierMarker } from './chat.js'
+
+const models = {
+  default: 'standard',
+  tiers: [
+    { id: 'standard', label: '标准', model: 'demo-fast', note: '日常问答' },
+    { id: 'deep', label: '深入', model: 'demo-deep', note: '复杂分析' }
+  ]
+}
 
 const date = n => new Date(Date.UTC(2030, 2, n)).toISOString().slice(0, 10)
 const days = Array.from({ length: 40 }, (_, i) => {
@@ -39,9 +47,10 @@ export function demo() {
     threads.set(issue.number, { issue, comments: [] })
     return issue
   }
-  function send(number, text) {
+  function send(number, text, tier) {
     const thread = threads.get(number)
-    const item = { id: ++sequence, body: text + marker, created_at: stamp(), reactions: {}, started: Date.now() }
+    const item = { id: ++sequence, body: text + marker + tierMarker(tier), created_at: stamp(),
+                   reactions: {}, started: Date.now() }
     thread.comments.push(item)
     thread.issue.updated_at = stamp()
     if (!text.startsWith('/skip')) pending.set(item, thread)
@@ -49,7 +58,8 @@ export function demo() {
   }
   function answer(item, thread) {
     const text = '指数目前<strong>在场内</strong>，高于均线 1.82%。下一次检查是 2030-04-30。'
-    const footer = '<sub>演示回答 · 仅供参考</sub>'
+    const tier = models.tiers.find(tier => item.body.endsWith(tierMarker(tier.id))) ?? models.tiers[0]
+    const footer = '<sub>' + tier.model + ' · 演示回答</sub>'
     thread.comments.push({
       id: ++sequence, created_at: stamp(),
       body: '<!-- desk-answer -->\n<!-- desk-question:comment:' + item.id + ' -->\n\n' + text + '\n' + footer,
@@ -75,6 +85,7 @@ export function demo() {
     async check() {},
     async latest() { return latest },
     async history() { return { days, opened: days[0].day, capital: 100000 } },
+    async models() { return models },
     async list(folder) {
       return Object.keys(docs).filter(k => k.startsWith(folder + '/')).map(k => k.split('/')[1].slice(0, -3))
     },
@@ -89,6 +100,6 @@ export function demo() {
       return structuredClone(threads.get(id).comments)
     },
     async create(text) { return create(text) },
-    async send(id, text) { return send(id, text) }
+    async send(id, text, tier) { return send(id, text, tier) }
   }
 }
