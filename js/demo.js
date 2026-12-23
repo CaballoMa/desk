@@ -22,6 +22,11 @@ const latest = {
   headline: '指数重回均线上方，明天按计划增持 AAA。',
   actions: [{ kind: '买入', symbol: 'AAA', target_pct: 30, when: '明天开盘', reason: '趋势转强，分批增加仓位' }],
   index: { state: 'in', distance_pct: 1.82, next_check: '2030-04-30' },
+  macro: {
+    cell: 'down_down', label: '收益率下行、美元走弱',
+    y10: 3.87, y10_d20: -0.21, dxy: 99.42, dxy_r20: -0.0182,
+    corr: -0.33, corr_label: 'inverse', treasury_asof: last.day, ecb_asof: last.day
+  },
   holdings: [{ symbol: 'AAA', weight_pct: 26 }, { symbol: 'BBB', weight_pct: 21.5 }, { symbol: 'CCC', weight_pct: 14 }],
   cash_pct: 38.5, nav: { mechanical: 100000 + last.mechanical * 1000, ai: 100000 + last.ai * 1000 },
   since_open: last, regime: '震荡上行', p_lower_60: 0.34, watch: ['BBB', 'CCC'],

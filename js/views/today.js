@@ -1,6 +1,26 @@
 import { el, button, card, row, empty, errorBox } from '../main.js'
-import { dollars, percent, known, time, series } from '../format.js'
+import { dollars, percent, known, time, series, formatMacro } from '../format.js'
 import { chart, allocation } from '../chart.js'
+
+function macroRow(name, value, change) {
+  const result = row(name, value)
+  if (change != null) result.lastElementChild.append(el('small', '', change))
+  return result
+}
+
+function macroCard(macro) {
+  const result = card()
+  result.classList.add('macro-card')
+  const heading = el('div', 'macro-heading')
+  heading.append(el('h2', '', '美元与美债'))
+  if (macro.label != null) heading.append(el('b', 'badge', macro.label))
+  result.append(heading,
+    macroRow('10 年期收益率', macro.yieldValue, macro.yieldChange),
+    macroRow('美元指数（推算）', macro.dollarValue, macro.dollarChange),
+    row('股市和收益率', macro.relationship),
+    el('p', 'muted', '背景信息，不改变规则和委托。详见当日简报。'))
+  return result
+}
 
 export async function today({ client, content, signal, open, retry }) {
   const [data, history, briefs] = await Promise.all([
@@ -63,7 +83,10 @@ export async function today({ client, content, signal, open, retry }) {
   const watch = card('观察名单')
   if (data.watch?.length) watch.append(el('p', 'symbols', data.watch.join('　')))
   else watch.append(empty('暂无观察对象'))
-  content.append(summary, actions, index, holdings, accounts, ai, watch)
+  content.append(summary, actions, index)
+  const macro = formatMacro(data.macro)
+  if (macro) content.append(macroCard(macro))
+  content.append(holdings, accounts, ai, watch)
   if (briefs.error) content.append(errorBox(briefs.error, retry))
   else if (briefs.length) content.append(button('查看最新简报　›', () => open('daily/' + briefs[0] + '.md'), 'primary'))
   else content.append(empty('暂无简报'))

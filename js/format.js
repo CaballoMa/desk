@@ -16,6 +16,32 @@ export function percent(value, signed = true) {
   return sign + Math.abs(value).toFixed(2) + '%'
 }
 
+const relationships = new Map([
+  ['same', '同向'], ['inverse', '反向'], ['unclear', '没有明显关系']
+])
+
+function decimal(value, digits, signed = false) {
+  if (!known(value)) return '—'
+  const magnitude = Math.abs(value).toFixed(digits)
+  const sign = value < 0 ? '−' : signed ? '+' : ''
+  return (Number(magnitude) ? sign : '') + magnitude
+}
+
+export function formatMacro(macro) {
+  if (!known(macro?.y10) && !known(macro?.dxy)) return null
+  const basisPoints = known(macro.y10_d20) ? macro.y10_d20 * 100 : null
+  const dollarReturn = known(macro.dxy_r20) ? Math.expm1(macro.dxy_r20) * 100 : null
+  const relationship = relationships.get(macro.corr_label)
+  return {
+    label: macro.label ?? null,
+    yieldValue: known(macro.y10) ? decimal(macro.y10, 2) + '%' : '—',
+    yieldChange: known(basisPoints) ? '20 日 ' + decimal(basisPoints, 0, true) + ' 基点' : null,
+    dollarValue: decimal(macro.dxy, 2),
+    dollarChange: known(dollarReturn) ? '20 日 ' + decimal(dollarReturn, 1, true) + '%' : null,
+    relationship: relationship && known(macro.corr) ? relationship + '（' + decimal(macro.corr, 2) + '）' : '—'
+  }
+}
+
 export function time(value) {
   const date = new Date(value)
   if (!value || !known(date.getTime())) return '—'
